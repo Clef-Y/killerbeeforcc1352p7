@@ -1,0 +1,17 @@
+# /etc/udev/rules.d/99-beehive.rules
+#
+# Stable symlinks for LP-CC1352P7-1 running Beehive firmware.
+# XDS110 exposes two CDC-ACM ports; we tag the application port (interface 2)
+# as /dev/beehive.
+#
+# Install: sudo cp 99-beehive.rules /etc/udev/rules.d/ && sudo udevadm control --reload
+
+# TI XDS110 default IDs
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0451", ATTRS{idProduct}=="bef3", \
+    ATTRS{interface}=="XDS110 Class Application/User UART", \
+    SYMLINK+="beehive", MODE="0660", GROUP="dialout"
+
+# Some Linux distros enumerate the XDS110 as a generic CDC composite at
+# (1cbe, 00fd) when running newer XDS110 firmware
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1cbe", ATTRS{idProduct}=="00fd", \
+    SYMLINK+="beehive", MODE="0660", GROUP="dialout"

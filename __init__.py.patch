@@ -1,0 +1,40 @@
+--- a/killerbee/__init__.py
++++ b/killerbee/__init__.py
+@@ -22,6 +22,7 @@ from .dev_rzusbstick   import RZUSBSTICK
+ from .dev_apimote      import APIMOTE
+ from .dev_telosb       import TELOSB
+ from .dev_sewio        import SEWIO
++from .dev_sl_beehive   import SL_BEEHIVE
+ # Optional/community drivers:
+ try:
+     from .dev_bumblebee import BUMBLEBEE
+@@ -55,7 +56,7 @@ class KillerBee:
+                                     known interface (see zbid).
+         @type hardware: String
+         @param hardware: Force a specific hardware driver, bypassing
+-                         auto-detection. One of: rzusbstick, apimote,
++                         auto-detection. One of: rzusbstick, apimote, sl_beehive,
+                          telosb, sewio, bumblebee, freakduino, zigduino.
+         '''
+         self.dev = None
+@@ -126,6 +127,11 @@ class KillerBee:
+                                  "Use the 'hardware' argument to force one.")
+             self.driver = SEWIO(device, recvport, recvip)
+ 
++        elif hardware == "sl_beehive" or (hardware is None and
++                                          kbutils.iscc1352p7(device)):
++            # LP-CC1352P7-1 LaunchPad with Beehive firmware
++            self.driver = SL_BEEHIVE(device)
++
+         elif hardware == "apimote" or \
+                 (hardware is None and kbutils.isgoodfetccspi(device)[0]):
+             self.driver = APIMOTE(device)
+@@ -148,7 +154,7 @@ class KillerBee:
+             # If nothing matched, give up.
+             raise KBInterfaceError(
+                 "KillerBee doesn't know how to interact with device at "
+-                "'{0}'. Use --help for hardware= options.".format(device))
++                "'{0}'. Use --hardware= to force a driver (sl_beehive, apimote, ...).".format(device))
+ 
+     # ---------------------- Pass-throughs to the underlying driver
+     def close(self):

@@ -1,0 +1,10 @@
+--- a/killerbee/config.py
++++ b/killerbee/config.py
+@@ -8,6 +8,7 @@ DEV_ENABLE_RZUSBSTICK    = True
+ DEV_ENABLE_APIMOTE       = True
+ DEV_ENABLE_TELOSB        = True
+ DEV_ENABLE_SEWIO         = True
++DEV_ENABLE_SL_BEEHIVE    = True   # LP-CC1352P7-1 + Beehive firmware
+ DEV_ENABLE_BUMBLEBEE     = False  # CC2531 BumbleBee (third-party)
+ DEV_ENABLE_FREAKDUINO    = False
+ DEV_ENABLE_ZIGDUINO      = False

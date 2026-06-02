@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(snap info *)",
+      "Bash(add-apt-repository --list)",
+      "Bash(apt-cache policy *)",
+      "Bash(/home/mike/ti/uniflash_9.5.0/deskdb/content/TICloudAgent/linux/ccs_base/DebugServer/bin/DSLite flash *)"
+    ]
+  }
+}

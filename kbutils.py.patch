@@ -1,0 +1,119 @@
+--- a/killerbee/kbutils.py
++++ b/killerbee/kbutils.py
+@@ -10,6 +10,7 @@
+ from glob import glob
+ 
+ import usb
++import serial as pyserial
+ import serial.tools.list_ports as serial_list_ports
+ 
+ # ----------------------------------------------------------------------- imports
+@@ -25,6 +26,8 @@ DEV_ENABLE_FREAKDUINO  = False
+ DEV_ENABLE_TELOSB      = True
+ DEV_ENABLE_ZIGDUINO    = False
+ DEV_ENABLE_SEWIO       = True
++# Beehive: LP-CC1352P7-1 LaunchPad running custom Beehive firmware.
++DEV_ENABLE_SL_BEEHIVE  = True
+ 
+ # USB IDs we know about
+ USB_IDS_ATMEL_RZUSB    = [(0x03EB, 0x210A)]
+@@ -32,6 +35,12 @@ USB_IDS_CC2531_DEFAULT = [(0x0451, 0x16A8)]
+ USB_IDS_CC2531_BUMBLEB = [(0x1d50, 0x607b)]
+ USB_IDS_APIMOTE_FTDI   = [(0x0403, 0x6015), (0x0403, 0x6001)]
+ USB_IDS_TELOSB         = [(0x0403, 0x6001), (0x9e88, 0x9e8f)]
++# XDS110 (LaunchPad on-board debugger) exposes two CDC-ACM ports.
++# (0x0451, 0xbef3) is the XDS110 with custom CDC class -- which is what we
++# get when our Beehive firmware claims interface 1 as the application UART.
++# We list both the application CDC and the XDS110 default PIDs because some
++# Linux distros enumerate them differently.
++USB_IDS_LP_CC1352P7    = [(0x0451, 0xbef3), (0x1cbe, 0x00fd)]
+ 
+ # ----------------------------------------------------------------------- helpers
+ class KBCapabilities:
+@@ -86,6 +95,7 @@ class KBCapabilities:
+     FREQ_900       = 6
+     SET_SYNC       = 7
+     PHYJAM         = 8
++    PHYJAM_REFLEX  = 9   # added for Beehive; reflexive jamming
+ 
+     def __init__(self):
+         self._capabilities = {
+@@ -97,6 +107,7 @@ class KBCapabilities:
+             self.FREQ_900       : False,
+             self.SET_SYNC       : False,
+             self.PHYJAM         : False,
++            self.PHYJAM_REFLEX  : False,
+         }
+ 
+     def check(self, capab):
+@@ -260,6 +271,57 @@ def isgoodfetccspi(serialdev):
+     return (False, None)
+ 
+ 
++def iscc1352p7(serialdev, baudrate=115200, attempts=2):
++    '''
++    Check whether `serialdev` is a LP-CC1352P7-1 running Beehive firmware.
++
++    Opens the port, sends CMD_PING, and looks for an ACK/PONG framed reply.
++    Uses CMD_GET_INFO as a stronger check looking for the "BEEHIVE" tag.
++
++    Returns True on positive match, False otherwise.
++    '''
++    if not DEV_ENABLE_SL_BEEHIVE:
++        return False
++    # Avoid importing at module top level to prevent a hard dependency for
++    # users who don't have this driver enabled.
++    try:
++        from . import dev_sl_beehive as _sl
++    except Exception:
++        return False
++
++    for _ in range(attempts):
++        try:
++            s = pyserial.Serial(serialdev, baudrate=baudrate, timeout=0.4,
++                                xonxoff=False, rtscts=False, dsrdtr=False)
++        except Exception:
++            return False
++        try:
++            # Don't reset the MCU on open
++            try:
++                s.dtr = False
++                s.rts = False
++            except Exception:
++                pass
++            s.reset_input_buffer()
++            s.write(_sl._build_frame(_sl.CMD_GET_INFO))
++            s.flush()
++            dec = _sl._FrameDecoder()
++            deadline = time.time() + 0.6
++            while time.time() < deadline:
++                data = s.read(128)
++                if not data:
++                    continue
++                for cmd, payload in dec.feed(data):
++                    if cmd == _sl.EVT_INFO and payload.startswith(b"BEEHIVE\x00"):
++                        return True
++                    if cmd == _sl.EVT_NACK:
++                        return False
++        finally:
++            try:
++                s.close()
++            except Exception:
++                pass
++    return False
++
+ # ----------------------------------------------------------------------- device discovery
+ def devlist(vendor=None, product=None, gps=None, include=None):
+     '''
+@@ -302,6 +364,11 @@ def devlist(vendor=None, product=None, gps=None, include=None):
+                                  serialdev, "GoodFET-based device (Apimote v2/v3)", ""])
+             else:
+                 print("kbutils.devlist has an unknown type of GoodFET CCSPI device ({0}).".format(serialdev))
++        elif iscc1352p7(serialdev):
++            devlist.append([
++                serialdev,
++                "LP-CC1352P7-1 (Beehive firmware)",
++                ""])
+         else:
+             # Quietly ignore: we have no idea what this serial port is.
+             pass
