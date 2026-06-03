@@ -1,9 +1,10 @@
 /*
  * radio.c -- Beehive RF Driver wrapper for LP-CC1352P7-1.
  *
- * Dual-PHY:
+ * Multi-PHY:
  *   PHY 1: IEEE 802.15.4 2.4 GHz O-QPSK 250 kbps
- *   PHY 2: 802.15.4g sub-GHz 2-GFSK 200 kbps
+ *   PHY 2: 802.15.4g sub-GHz SUN 2-GFSK 200 kbps (779-930 MHz)
+ *   PHY 3: SimpleLink Long Range (SLR) sub-GHz 2-GFSK 2.5 kbps
  *
  * All radio symbol definitions (RF_Mode, cmd structs, overrides, txPower
  * tables) come from SysConfig-generated ti_radio_config.{c,h}.
@@ -222,6 +223,7 @@ static uint32_t prop_freq_khz(uint8_t page, uint8_t channel)
     switch (page) {
     case PAGE_779_GFSK: return 780000u + 2000u * (uint32_t)channel;
     case PAGE_915_GFSK: return 906000u + 2000u * (uint32_t)channel;
+    case PAGE_900_LRM:  return 906000u + 2000u * (uint32_t)channel; /* SLR on US 915 grid */
     default:            return 863125u + 200u  * (uint32_t)channel; /* PAGE_868_GFSK */
     }
 }
@@ -232,6 +234,7 @@ static uint8_t prop_max_channel(uint8_t page)
     switch (page) {
     case PAGE_779_GFSK: return 3u;     /* China 802.15.4c: 4 channels  */
     case PAGE_915_GFSK: return 9u;     /* US 915 MHz band: 10 channels */
+    case PAGE_900_LRM:  return 9u;     /* SLR on US 915 grid: 10 chans */
     default:            return 33u;    /* EU 802.15.4g:   34 channels  */
     }
 }
@@ -249,6 +252,7 @@ static uint16_t prop_center_freq_mhz(uint8_t page)
     switch (page) {
     case PAGE_779_GFSK: return 783u;
     case PAGE_915_GFSK: return 915u;
+    case PAGE_900_LRM:  return 915u;   /* SLR on US 915 grid */
     default:            return 866u;   /* PAGE_868_GFSK */
     }
 }
@@ -287,6 +291,43 @@ static int prop_setup(uint8_t page)
     return 0;
 }
 
+/* ----------------------------------------------------------- PROP SLR (LRM) */
+
+/* SimpleLink Long Range setup. Distinct PHY (RF_prop_lrm) using the
+ * non-advanced CMD_PROP_RX/CMD_PROP_TX command pair. Shares the 779-930 MHz
+ * sub-GHz front end with the SUN-FSK PHY; centreFreq is retuned per page. */
+static int lrm_setup(uint8_t page)
+{
+    if (rfHandle != NULL) {
+        RF_close(rfHandle);
+        rfHandle = NULL;
+    }
+
+    RF_cmdPropRadioDivSetup_lrm.centerFreq = prop_center_freq_mhz(page);
+
+    RF_Params params;
+    RF_Params_init(&params);
+    rfHandle = RF_open(&rfObject, &RF_prop_lrm,
+                       (RF_RadioSetup *)&RF_cmdPropRadioDivSetup_lrm, &params);
+    if (rfHandle == NULL) return NACK_RADIO_BUSY;
+    currentMode = &RF_prop_lrm;
+    currentPage = page;
+
+    uint32_t freq_khz = prop_freq_khz(page, currentChannel);
+    RF_cmdFs_lrm.frequency = (uint16_t)(freq_khz / 1000u);
+    RF_cmdFs_lrm.fractFreq = (uint16_t)(((freq_khz % 1000u) * 65536u) / 1000u);
+    RF_runCmd(rfHandle, (RF_Op *)&RF_cmdFs_lrm, RF_PriorityNormal, NULL, 0);
+
+    rxq_init();
+    RF_cmdPropRx_lrm.pQueue = &rxQueue;
+    RF_cmdPropRx_lrm.rxConf.bAutoFlushIgnored = 0;
+    RF_cmdPropRx_lrm.rxConf.bAutoFlushCrcErr  = 0;
+    RF_cmdPropRx_lrm.rxConf.bAppendRssi       = 1;
+    RF_cmdPropRx_lrm.rxConf.bAppendStatus     = 1;
+    RF_cmdPropRx_lrm.maxPktLen = BEEHIVE_MAX_FRAME;   /* clamp to RX entry size */
+    return 0;
+}
+
 /* ----------------------------------------------------------- public API */
 
 int radio_init(radio_rx_cb cb)
@@ -300,7 +341,8 @@ int radio_init(radio_rx_cb cb)
 int radio_set_page(uint8_t page)
 {
     if (page != PAGE_2400_OQPSK && page != PAGE_868_GFSK &&
-        page != PAGE_779_GFSK && page != PAGE_915_GFSK)
+        page != PAGE_779_GFSK && page != PAGE_915_GFSK &&
+        page != PAGE_900_LRM)
         return NACK_BAD_PARAM;
     if (page == currentPage) return 0;
 
@@ -314,6 +356,9 @@ int radio_set_page(uint8_t page)
         currentPage = page;
         if (currentChannel < 11 || currentChannel > 26) currentChannel = 11;
         r = ieee_setup();
+    } else if (page == PAGE_900_LRM) {
+        if (currentChannel > prop_max_channel(page)) currentChannel = 0;
+        r = lrm_setup(page);
     } else {
         if (currentChannel > prop_max_channel(page)) currentChannel = 0;
         r = prop_setup(page);
@@ -344,6 +389,13 @@ int radio_set_channel(uint8_t channel)
         RF_runCmd(rfHandle, (RF_Op *)&RF_cmdFs_ieee154,
                   RF_PriorityNormal, NULL, 0);
         RF_cmdIeeeRx_ieee154.channel = channel;
+    } else if (currentPage == PAGE_900_LRM) {
+        uint32_t freq_khz = prop_freq_khz(currentPage, channel);
+        RF_cmdFs_lrm.frequency = (uint16_t)(freq_khz / 1000u);
+        RF_cmdFs_lrm.fractFreq =
+            (uint16_t)(((freq_khz % 1000u) * 65536u) / 1000u);
+        RF_runCmd(rfHandle, (RF_Op *)&RF_cmdFs_lrm,
+                  RF_PriorityNormal, NULL, 0);
     } else {
         uint32_t freq_khz = prop_freq_khz(currentPage, channel);
         RF_cmdFs_fsk_200kbps.frequency = (uint16_t)(freq_khz / 1000u);
@@ -367,9 +419,9 @@ int radio_set_txpower(int8_t dbm)
     }
     txPowerDbm = dbm;
     RF_TxPowerTable_Value pv = RF_TxPowerTable_findValue(
-        currentPage == PAGE_2400_OQPSK
-            ? txPowerTable_ieee154
-            : RF_PROP_txPowerTable_fsk_200kbps,
+        currentPage == PAGE_2400_OQPSK ? txPowerTable_ieee154 :
+        currentPage == PAGE_900_LRM    ? RF_PROP_txPowerTable_lrm :
+                                         RF_PROP_txPowerTable_fsk_200kbps,
         dbm);
     if (pv.rawValue == RF_TxPowerTable_INVALID_VALUE)
         return NACK_BAD_PARAM;
@@ -403,6 +455,18 @@ int radio_rx_on(void)
         if (!r) rxOn = true;
         return r;
     }
+    if (currentPage == PAGE_900_LRM) {
+        if (rfHandle == NULL) {
+            int r = lrm_setup(currentPage);
+            if (r) return r;
+        }
+        rxCmdHandle = RF_postCmd(rfHandle, (RF_Op *)&RF_cmdPropRx_lrm,
+                                 RF_PriorityNormal, rxCallback,
+                                 RF_EventRxEntryDone | RF_EventRxOk);
+        if (rxCmdHandle == RF_ALLOC_ERROR) return NACK_RADIO_BUSY;
+        rxOn = true;
+        return 0;
+    }
     if (rfHandle == NULL) {
         int r = prop_setup(currentPage);
         if (r) return r;
@@ -431,6 +495,17 @@ int radio_tx_frame(const uint8_t *data, size_t len, bool append_fcs,
 {
     if (currentPage == PAGE_2400_OQPSK) {
         return ieee_tx(data, len, append_fcs, skip_cca);
+    }
+    if (currentPage == PAGE_900_LRM) {
+        if (len > BEEHIVE_MAX_FRAME) return NACK_FRAME_TOO_LONG;
+        RF_cmdPropTx_lrm.status = 0;
+        RF_cmdPropTx_lrm.pktLen = (uint16_t)len;
+        RF_cmdPropTx_lrm.pPkt   = (uint8_t *)data;
+        (void)append_fcs;
+        (void)skip_cca;
+        RF_EventMask term = RF_runCmd(rfHandle, (RF_Op *)&RF_cmdPropTx_lrm,
+                                      RF_PriorityNormal, NULL, 0);
+        return (term & RF_EventLastCmdDone) ? 0 : NACK_RADIO_BUSY;
     }
     if (len > BEEHIVE_MAX_FRAME) return NACK_FRAME_TOO_LONG;
     RF_cmdPropTxAdv_fsk_200kbps.status = 0;

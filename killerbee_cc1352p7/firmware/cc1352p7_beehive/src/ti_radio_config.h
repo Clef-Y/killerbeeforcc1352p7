@@ -106,4 +106,30 @@ extern uint32_t pOverrides_fsk_200kbps[];
 extern uint32_t pOverrides_fsk_200kbpsTxStd[];
 extern uint32_t pOverrides_fsk_200kbpsTx20[];
 
+//*********************************************************************************
+//  RF Setting:   SimpleLink Long Range, 2.5 kbps (20 ksps), 5 kHz Deviation, 2-GFSK, 34 kHz RX Bandwidth, FEC = 1:2, DSSS = 1:4
+//
+//  PHY:          slr2500bps2gfsk
+//  Setting file: setting_tc881.json
+//*********************************************************************************
+
+// PA table usage
+#define RF_PROP_TX_POWER_TABLE_SIZE_lrm TXPOWERTABLE_868_PA13_20_SIZE
+
+#define RF_PROP_txPowerTable_lrm txPowerTable_868_pa13_20
+
+// TI-RTOS RF Mode object
+extern RF_Mode RF_prop_lrm;
+
+// RF Core API commands
+extern rfc_CMD_PROP_RADIO_DIV_SETUP_PA_t RF_cmdPropRadioDivSetup_lrm;
+extern rfc_CMD_FS_t RF_cmdFs_lrm;
+extern rfc_CMD_PROP_TX_t RF_cmdPropTx_lrm;
+extern rfc_CMD_PROP_RX_t RF_cmdPropRx_lrm;
+
+// RF Core API overrides
+extern uint32_t pOverrides_lrm[];
+extern uint32_t pOverrides_lrmTxStd[];
+extern uint32_t pOverrides_lrmTx20[];
+
 #endif // _TI_RADIO_CONFIG_H_

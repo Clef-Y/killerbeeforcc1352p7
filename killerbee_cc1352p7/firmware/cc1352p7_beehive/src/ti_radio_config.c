@@ -559,3 +559,225 @@ rfc_CMD_PROP_RX_ADV_t RF_cmdPropRxAdv_fsk_200kbps =
 };
 
 
+//*********************************************************************************
+//  RF Setting:   SimpleLink Long Range, 2.5 kbps (20 ksps), 5 kHz Deviation, 2-GFSK, 34 kHz RX Bandwidth, FEC = 1:2, DSSS = 1:4
+//
+//  PHY:          slr2500bps2gfsk
+//  Setting file: setting_tc881.json
+//*********************************************************************************
+
+// PARAMETER SUMMARY
+// RX Address Mode: No address check
+// Frequency (MHz): 915.0000
+// Deviation (kHz): 5.0
+// Packet Length Config: Variable
+// Max Packet Length: 255
+// Preamble Count: 2 Bytes
+// Preamble Mode: Send 1 as the first preamble bit
+// RX Filter BW (kHz): 34.1
+// Symbol Rate (kBaud): 20.000
+// Sync Word: 0x0
+// Sync Word Length: 32 Bits
+// TX Power (dBm): 20
+// Whitening: CC1101/CC2500 compatible
+
+// TI-RTOS RF Mode Object
+RF_Mode RF_prop_lrm =
+{
+    .rfMode = RF_MODE_AUTO,
+    .cpePatchFxn = &rf_patch_cpe_multi_protocol,
+    .mcePatchFxn = 0,
+    .rfePatchFxn = 0
+};
+
+// Overrides for CMD_PROP_RADIO_DIV_SETUP_PA
+uint32_t pOverrides_lrm[] =
+{
+    // override_phy_simplelink_long_range_dsss4_pg10.json
+    // PHY: Configure DSSS SF=4 for payload data
+    HW_REG_OVERRIDE(0x5068,0x030C),
+    // override_prop_common_sub1g.json
+    // TX: Set FSCA divider bias to 1
+    HW32_ARRAY_OVERRIDE(0x405C,0x0001),
+    // TX: Set FSCA divider bias to 1
+    (uint32_t)0x08141131,
+    // override_tc880_tc881_tc882.json
+    // Tx: Configure PA ramp time, PACTL2.RC=0x3 (in ADI0, set PACTL2[4:3]=0x3)
+    ADI_2HALFREG_OVERRIDE(0,16,0x8,0x8,17,0x1,0x1),
+    // Rx: Set AGC reference level to 0x17 (default: 0x2E)
+    HW_REG_OVERRIDE(0x609C,0x0017),
+    // Rx: Set RSSI offset to adjust reported RSSI by -2 dB (default: -2), trimmed for external bias and differential configuration
+    (uint32_t)0x000288A3,
+    // Rx: Set anti-aliasing filter bandwidth to 0xD (in ADI0, set IFAMPCTL3[7:4]=0xD)
+    ADI_HALFREG_OVERRIDE(0,61,0xF,0xD),
+    // override_prop_common.json
+    // DC/DC regulator: In Tx with 14 dBm PA setting, use DCDCCTL5[3:0]=0xF (DITHER_EN=1 and IPEAK=7). In Rx, use default settings.
+    (uint32_t)0x00F788D3,
+    (uint32_t)0xFFFFFFFF
+};
+
+// Overrides for CMD_PROP_RADIO_DIV_SETUP_PA
+uint32_t pOverrides_lrmTxStd[] =
+{
+    // override_txstd_placeholder.json
+    // TX Standard power override
+    TX_STD_POWER_OVERRIDE(0x013F),
+    // The ANADIV radio parameter based on LO divider and front end settings
+    (uint32_t)0x11310703,
+    // override_phy_tx_pa_ramp_genfsk_std.json
+    // Tx: Configure PA ramping, set wait time before turning off (0x1A ticks of 16/24 us = 17.3 us).
+    HW_REG_OVERRIDE(0x6028,0x001A),
+    // Set TXRX pin to 0 in RX and high impedance in idle/TX. 
+    HW_REG_OVERRIDE(0x60A8,0x0401),
+    (uint32_t)0xFFFFFFFF
+};
+
+// Overrides for CMD_PROP_RADIO_DIV_SETUP_PA
+uint32_t pOverrides_lrmTx20[] =
+{
+    // override_tx20_placeholder.json
+    // TX HighPA power override
+    TX20_POWER_OVERRIDE(0x001B8ED2),
+    // The ANADIV radio parameter based on LO divider and front end settings
+    (uint32_t)0x11C10703,
+    // override_phy_tx_pa_ramp_genfsk_hpa.json
+    // Tx: Configure PA ramping, set wait time before turning off (0x1F ticks of 16/24 us = 20.3 us).
+    HW_REG_OVERRIDE(0x6028,0x001F),
+    // Set TXRX pin to 0 in RX/TX and high impedance in idle. 
+    HW_REG_OVERRIDE(0x60A8,0x0001),
+    (uint32_t)0xFFFFFFFF
+};
+
+
+
+// CMD_PROP_RADIO_DIV_SETUP_PA
+// Proprietary Mode Radio Setup Command for All Frequency Bands
+rfc_CMD_PROP_RADIO_DIV_SETUP_PA_t RF_cmdPropRadioDivSetup_lrm =
+{
+    .commandNo = 0x3807,
+    .status = 0x0000,
+    .pNextOp = 0,
+    .startTime = 0x00000000,
+    .startTrigger.triggerType = 0x0,
+    .startTrigger.bEnaCmd = 0x0,
+    .startTrigger.triggerNo = 0x0,
+    .startTrigger.pastTrig = 0x0,
+    .condition.rule = 0x1,
+    .condition.nSkip = 0x0,
+    .modulation.modType = 0x1,
+    .modulation.deviation = 0x14,
+    .modulation.deviationStepSz = 0x0,
+    .symbolRate.preScale = 0xF,
+    .symbolRate.rateWord = 0x3333,
+    .symbolRate.decimMode = 0x0,
+    .rxBw = 0x4C,
+    .preamConf.nPreamBytes = 0x2,
+    .preamConf.preamMode = 0x1,
+    .formatConf.nSwBits = 0x20,
+    .formatConf.bBitReversal = 0x0,
+    .formatConf.bMsbFirst = 0x0,
+    .formatConf.fecMode = 0x8,
+    .formatConf.whitenMode = 0x1,
+    .config.frontEndMode = 0x0,
+    .config.biasMode = 0x1,
+    .config.analogCfgMode = 0x0,
+    .config.bNoFsPowerUp = 0x0,
+    .config.bSynthNarrowBand = 0x0,
+    .txPower = 0xFFFF,
+    .pRegOverride = pOverrides_lrm,
+    .centerFreq = 0x0393,
+    .intFreq = 0x8000,
+    .loDivider = 0x05,
+    .pRegOverrideTxStd = pOverrides_lrmTxStd,
+    .pRegOverrideTx20 = pOverrides_lrmTx20
+};
+
+// CMD_FS
+// Frequency Synthesizer Programming Command
+rfc_CMD_FS_t RF_cmdFs_lrm =
+{
+    .commandNo = 0x0803,
+    .status = 0x0000,
+    .pNextOp = 0,
+    .startTime = 0x00000000,
+    .startTrigger.triggerType = 0x0,
+    .startTrigger.bEnaCmd = 0x0,
+    .startTrigger.triggerNo = 0x0,
+    .startTrigger.pastTrig = 0x0,
+    .condition.rule = 0x1,
+    .condition.nSkip = 0x0,
+    .frequency = 0x0393,
+    .fractFreq = 0x0000,
+    .synthConf.bTxMode = 0x0,
+    .synthConf.refFreq = 0x0,
+    .__dummy0 = 0x00,
+    .__dummy1 = 0x00,
+    .__dummy2 = 0x00,
+    .__dummy3 = 0x0000
+};
+
+// CMD_PROP_TX
+// Proprietary Mode Transmit Command
+rfc_CMD_PROP_TX_t RF_cmdPropTx_lrm =
+{
+    .commandNo = 0x3801,
+    .status = 0x0000,
+    .pNextOp = 0,
+    .startTime = 0x00000000,
+    .startTrigger.triggerType = 0x0,
+    .startTrigger.bEnaCmd = 0x0,
+    .startTrigger.triggerNo = 0x0,
+    .startTrigger.pastTrig = 0x0,
+    .condition.rule = 0x1,
+    .condition.nSkip = 0x0,
+    .pktConf.bFsOff = 0x0,
+    .pktConf.bUseCrc = 0x1,
+    .pktConf.bVarLen = 0x1,
+    .pktLen = 0x14,
+    .syncWord = 0x00000000,
+    .pPkt = 0
+};
+
+// CMD_PROP_RX
+// Proprietary Mode Receive Command
+rfc_CMD_PROP_RX_t RF_cmdPropRx_lrm =
+{
+    .commandNo = 0x3802,
+    .status = 0x0000,
+    .pNextOp = 0,
+    .startTime = 0x00000000,
+    .startTrigger.triggerType = 0x0,
+    .startTrigger.bEnaCmd = 0x0,
+    .startTrigger.triggerNo = 0x0,
+    .startTrigger.pastTrig = 0x0,
+    .condition.rule = 0x1,
+    .condition.nSkip = 0x0,
+    .pktConf.bFsOff = 0x0,
+    .pktConf.bRepeatOk = 0x0,
+    .pktConf.bRepeatNok = 0x0,
+    .pktConf.bUseCrc = 0x1,
+    .pktConf.bVarLen = 0x1,
+    .pktConf.bChkAddress = 0x0,
+    .pktConf.endType = 0x0,
+    .pktConf.filterOp = 0x0,
+    .rxConf.bAutoFlushIgnored = 0x0,
+    .rxConf.bAutoFlushCrcErr = 0x0,
+    .rxConf.bIncludeHdr = 0x1,
+    .rxConf.bIncludeCrc = 0x0,
+    .rxConf.bAppendRssi = 0x0,
+    .rxConf.bAppendTimestamp = 0x0,
+    .rxConf.bAppendStatus = 0x1,
+    .syncWord = 0x00000000,
+    .maxPktLen = 0xFF,
+    .address0 = 0xAA,
+    .address1 = 0xBB,
+    .endTrigger.triggerType = 0x1,
+    .endTrigger.bEnaCmd = 0x0,
+    .endTrigger.triggerNo = 0x0,
+    .endTrigger.pastTrig = 0x0,
+    .endTime = 0x00000000,
+    .pQueue = 0,
+    .pOutput = 0
+};
+
+

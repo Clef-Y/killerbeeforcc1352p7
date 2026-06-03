@@ -21,7 +21,7 @@ ieee.codeExportConfig.cmdIeeeRx       = "RF_cmdIeeeRx_ieee154";
 ieee.codeExportConfig.cmdTxTest       = "RF_cmdTxTest_ieee154";
 
 /* ---- PHY 2: 802.15.4g SUN 2-GFSK 200 kbps (779-930 MHz band) ---- */
-customStack.prop8 = ["2gfsk200kbps154g"];
+customStack.prop8 = ["2gfsk200kbps154g", "slr2500bps2gfsk"];
 var fsk = customStack.radioConfig2gfsk200kbps154g;
 fsk.carrierFrequency = 868.0;   // initial default; firmware retunes per band across 779-930 MHz
 fsk.highPA  = true;             // enable +20 dBm high-PA path
@@ -38,6 +38,24 @@ fsk.codeExportConfig.cmdPropRadioDivSetupPa = "RF_cmdPropRadioDivSetup_fsk_200kb
 fsk.codeExportConfig.cmdFs                   = "RF_cmdFs_fsk_200kbps";
 fsk.codeExportConfig.cmdPropTxAdv            = "RF_cmdPropTxAdv_fsk_200kbps";
 fsk.codeExportConfig.cmdPropRxAdv            = "RF_cmdPropRxAdv_fsk_200kbps";
+
+/* ---- PHY 3: SimpleLink Long Range (SLR) 2.5 kbps 2-GFSK (779-930 MHz) ---- */
+var lrm = customStack.radioConfigslr2500bps2gfsk;
+lrm.carrierFrequency = 915.0;   // initial default; firmware retunes per page
+lrm.highPA  = true;             // enable +20 dBm high-PA path
+lrm.txPowerHi = "20";
+lrm.codeExportConfig.symGenMethod = "Custom";
+lrm.codeExportConfig.paExport     = "combined";
+lrm.codeExportConfig.useMulti     = true;
+lrm.codeExportConfig.rfMode       = "RF_prop_lrm";
+lrm.codeExportConfig.txPower      = "RF_PROP_txPowerTable_lrm";
+lrm.codeExportConfig.txPowerSize  = "RF_PROP_TX_POWER_TABLE_SIZE_lrm";
+lrm.codeExportConfig.overrides    = "pOverrides_lrm";
+lrm.codeExportConfig.cmdList_prop = ["cmdPropRadioDivSetupPa", "cmdFs", "cmdPropTx", "cmdPropRx"];
+lrm.codeExportConfig.cmdPropRadioDivSetupPa = "RF_cmdPropRadioDivSetup_lrm";
+lrm.codeExportConfig.cmdFs                   = "RF_cmdFs_lrm";
+lrm.codeExportConfig.cmdPropTx               = "RF_cmdPropTx_lrm";
+lrm.codeExportConfig.cmdPropRx               = "RF_cmdPropRx_lrm";
 
 /* ======== RF Design ======== */
 var rfDesign = scripting.addModule("ti/devices/radioconfig/rfdesign");

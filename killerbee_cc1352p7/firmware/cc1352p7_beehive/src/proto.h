@@ -79,11 +79,19 @@
  *
  * Pages 1/2/3 all run on the one SDK-generated SUN 2-GFSK PHY
  * (RF_prop_fsk_200kbps), which spans the full 779-930 MHz sub-GHz band; the
- * driver retunes the synthesizer + front-end centre frequency per page. */
+ * driver retunes the synthesizer + front-end centre frequency per page.
+ *
+ *   4  Long Range (sub-GHz)  SimpleLink Long Range (SLR) 2.5 kbps 2-GFSK
+ *                            (20 ksps, FEC 1:2, DSSS 1:4), ch 0..9 on the
+ *                            US 915 MHz grid (f = 906 + 2*ch MHz). Distinct
+ *                            SDK-generated PHY (RF_prop_lrm) for long-range
+ *                            telemetry-style links; same 779-930 MHz front
+ *                            end, retuned per page. */
 #define PAGE_2400_OQPSK        0
 #define PAGE_868_GFSK          1
 #define PAGE_779_GFSK          2
 #define PAGE_915_GFSK          3
+#define PAGE_900_LRM           4
 
 /* TX flags (first byte of CMD_TX_FRAME payload) */
 #define TX_FLAG_APPEND_FCS     0x01
