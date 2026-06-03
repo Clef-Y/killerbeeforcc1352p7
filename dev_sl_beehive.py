@@ -14,8 +14,8 @@ kbutils.iscc1352p7() by sending CMD_GET_INFO and looking for "BEEHIVE\\0" in
 the EVT_INFO reply.
 
 Supported capabilities:
-  - FREQ_2400        (IEEE 802.15.4 channels 11..26, page 0)
-  - FREQ_900         (IEEE 802.15.4g GFSK 200kbps, page 1; chans 0..128)
+  - FREQ_2400        (IEEE 802.15.4 2.4 GHz O-QPSK, page 0; chans 11..26)
+  - FREQ_900         (sub-GHz pages 1..4; see PAGE_CHAN_RANGE / PROTOCOL.md)
   - SNIFF
   - SETCHAN
   - INJECT
@@ -84,11 +84,22 @@ DEFAULT_BAUD = 115200
 SERIAL_READ_TIMEOUT = 0.05  # seconds per read poll
 COMMAND_TIMEOUT_S   = 2.0   # max time waiting for a synchronous ACK
 
-# Page constants for the FW-level "page" byte; mapped from the Killerbee
-# subghz_page argument when the driver method is called.
-PAGE_2400_OQPSK = 0
-PAGE_900_GFSK   = 1
-PAGE_900_LRM    = 2
+# Page constants for the FW-level "page" byte. The driver maps the Killerbee
+# `page` argument 1:1 onto these firmware pages.
+PAGE_2400_OQPSK = 0   # IEEE 802.15.4 2.4 GHz O-QPSK 250 kbps,  ch 11..26
+PAGE_868_GFSK   = 1   # EU 863-870 MHz 802.15.4g SUN 2-GFSK 200kbps, ch 0..33
+PAGE_779_GFSK   = 2   # China 779-787 MHz band centres,          ch 0..3
+PAGE_915_GFSK   = 3   # US 902-928 MHz (915 MHz channel grid),   ch 0..9
+PAGE_900_LRM    = 4   # SimpleLink Long Range (SLR) 2.5 kbps,    ch 0..9
+
+# fw page -> inclusive (min_channel, max_channel)
+PAGE_CHAN_RANGE = {
+    PAGE_2400_OQPSK: (11, 26),
+    PAGE_868_GFSK:   (0, 33),
+    PAGE_779_GFSK:   (0, 3),
+    PAGE_915_GFSK:   (0, 9),
+    PAGE_900_LRM:    (0, 9),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -427,19 +438,16 @@ class SL_BEEHIVE(object):
     # ------------------------------------------------------------------ KillerBee API
     def set_channel(self, channel, page=0):
         self.capabilities.require(KBCapabilities.SETCHAN)
-        if page == 0:
-            if not (11 <= channel <= 26):
-                raise KBInterfaceError(
-                    "Channel {0} out of range for page 0 (11..26)".format(channel))
-            fw_page = PAGE_2400_OQPSK
-        elif page in (1, 2):
-            self.capabilities.require(KBCapabilities.FREQ_900)
-            if not (0 <= channel <= 128):
-                raise KBInterfaceError(
-                    "Channel {0} out of range for sub-GHz page (0..128)".format(channel))
-            fw_page = PAGE_900_GFSK if page == 1 else PAGE_900_LRM
-        else:
+        if page not in PAGE_CHAN_RANGE:
             raise KBInterfaceError("Unsupported page {0}".format(page))
+        fw_page = page
+        if fw_page != PAGE_2400_OQPSK:
+            self.capabilities.require(KBCapabilities.FREQ_900)
+        lo, hi = PAGE_CHAN_RANGE[fw_page]
+        if not (lo <= channel <= hi):
+            raise KBInterfaceError(
+                "Channel {0} out of range for page {1} ({2}..{3})".format(
+                    channel, page, lo, hi))
 
         if fw_page != self._page:
             self._send_cmd(CMD_SET_PAGE, bytes([fw_page]), expect=(EVT_ACK,))

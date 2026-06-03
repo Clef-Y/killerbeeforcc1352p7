@@ -44,9 +44,9 @@ plus the two 0x7E delimiters, the worst case is ~512 bytes per wire frame.
 | 0x01 | CMD_PING            | (none)                                                               | EVT_ACK or EVT_PONG     |
 | 0x02 | CMD_GET_INFO        | (none)                                                               | EVT_INFO                |
 | 0x03 | CMD_RESET           | (none)                                                               | EVT_ACK (then reboot)   |
-| 0x10 | CMD_SET_CHANNEL     | 1 byte channel (11..26 for 2.4G; 0..128 for sub-GHz pages)           | EVT_ACK or EVT_NACK     |
-| 0x11 | CMD_SET_PAGE        | 1 byte page (0=2.4G O-QPSK, 1=Sub-GHz GFSK 200kbps, 2=Sub-GHz LRM)   | EVT_ACK or EVT_NACK     |
-| 0x12 | CMD_SET_TXPOWER     | 1 byte signed dBm (-10..+20, P-amp aware)                            | EVT_ACK or EVT_NACK     |
+| 0x10 | CMD_SET_CHANNEL     | 1 byte channel (range depends on page; see Channel/page model)       | EVT_ACK or EVT_NACK     |
+| 0x11 | CMD_SET_PAGE        | 1 byte page (0=2.4G O-QPSK, 1=EU868, 2=CN779, 3=US915, 4=SLR LRM)    | EVT_ACK or EVT_NACK     |
+| 0x12 | CMD_SET_TXPOWER     | 1 byte signed dBm (2.4G: -20..+5; sub-GHz: -20..+20, high-PA aware) | EVT_ACK or EVT_NACK     |
 | 0x20 | CMD_SNIFF_START     | (none)                                                               | EVT_ACK                 |
 | 0x21 | CMD_SNIFF_STOP      | (none)                                                               | EVT_ACK                 |
 | 0x30 | CMD_TX_FRAME        | 1 byte flags + N bytes frame (no FCS; FW appends if flags&0x01)      | EVT_TX_DONE or EVT_NACK |
@@ -107,12 +107,22 @@ as Wireshark.
 
 ## Channel/page model
 
-- Page 0 (default): IEEE 802.15.4-2006 2.4 GHz O-QPSK 250kbps, channels 11–26
-- Page 1: IEEE 802.15.4g sub-GHz GFSK 200 kbps, channels 0..128
-          (CC1352P7-1: 863–928 MHz subset usable, others NACKed)
-- Page 2: IEEE 802.15.4g sub-GHz LR mode (CSS), channels 0..128
+All sub-GHz pages (1–4) run on the CC1352P7's 779–930 MHz front end; the
+firmware retunes the synthesizer and front-end centre frequency per page.
+The CC1352P7 has no sub-GHz O-QPSK modem (O-QPSK exists only on the 2.4 GHz
+PHY), so the sub-GHz pages use SUN 2-GFSK / SimpleLink Long Range PHYs.
 
-Killerbee's `KBCapabilities.FREQ_900` and `FREQ_2400` map to pages 1 and 0.
+| Page | Band / PHY                                   | Channels | Centre frequency           |
+|------|----------------------------------------------|----------|----------------------------|
+| 0    | 2.4 GHz IEEE 802.15.4 O-QPSK 250 kbps        | 11..26   | 2405 + 5·(ch−11) MHz       |
+| 1    | EU 863–870 MHz, 802.15.4g SUN 2-GFSK 200kbps | 0..33    | 863.125 + 0.2·ch MHz       |
+| 2    | China 779–787 MHz band centres (SUN 2-GFSK)  | 0..3     | 780 + 2·ch MHz             |
+| 3    | US 902–928 MHz, 915 MHz grid (SUN 2-GFSK)    | 0..9     | 906 + 2·ch MHz (IEEE 1..10)|
+| 4    | SimpleLink Long Range (SLR) 2-GFSK 2.5 kbps  | 0..9     | 906 + 2·ch MHz (US grid)   |
+
+Killerbee's `KBCapabilities.FREQ_2400` maps to page 0; `FREQ_900` covers the
+sub-GHz pages 1–4. The host driver passes the page value through 1:1 as the
+firmware page byte.
 
 ## CRC implementation
 
