@@ -1,0 +1,6 @@
+.claude/
+.git/
+
+# Python caches
+__pycache__/
+*.py[cod]
