@@ -226,6 +226,28 @@ static void uart_rx_task(void *arg)
     }
 }
 
+/* ----------------------------------------------------- LED heartbeat
+
+ * Continuous "I'm alive" indicator on the green LED. A recognizable
+ * double-pulse ("lub-dub") once per second means the RTOS scheduler is
+ * running and the firmware booted past UART2_open -- distinct from the
+ * fast continuous blink that signals a UART2_open failure. Useful for
+ * confirming firmware state when the XDS110 backchannel UART is silent. */
+static void heartbeat_task(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_ON);
+        vTaskDelay(pdMS_TO_TICKS(60));
+        GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_OFF);
+        vTaskDelay(pdMS_TO_TICKS(120));
+        GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_ON);
+        vTaskDelay(pdMS_TO_TICKS(60));
+        GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_OFF);
+        vTaskDelay(pdMS_TO_TICKS(760));
+    }
+}
+
 /* ----------------------------------------------------- task that does init */
 
 static void beehive_task(void *arg)
@@ -256,6 +278,10 @@ static void beehive_task(void *arg)
 
     xTaskCreate(uart_tx_task, "uart_tx", 1024, NULL, 3, NULL);
     xTaskCreate(uart_rx_task, "uart_rx", 1024, NULL, 3, NULL);
+
+    /* Continuous LED heartbeat -- started before radio_init so a steady
+     * double-pulse confirms boot reached this point even if radio init hangs. */
+    xTaskCreate(heartbeat_task, "heartbeat", 256, NULL, 1, NULL);
 
     send_info(EVT_BOOT);
 
