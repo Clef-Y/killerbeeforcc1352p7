@@ -228,23 +228,33 @@ static void uart_rx_task(void *arg)
 
 /* ----------------------------------------------------- LED heartbeat
 
- * Continuous "I'm alive" indicator on the green LED. A recognizable
- * double-pulse ("lub-dub") once per second means the RTOS scheduler is
- * running and the firmware booted past UART2_open -- distinct from the
- * fast continuous blink that signals a UART2_open failure. Useful for
- * confirming firmware state when the XDS110 backchannel UART is silent. */
+ * Continuous "I'm alive" indicator on the green LED, started after
+ * UART2_open succeeds. The number of pulses per ~1 s cycle encodes radio
+ * state, so firmware status is readable even when the XDS110 backchannel
+ * UART is silent:
+ *
+ *   1 pulse / s   -> radio_init OK (fully operational)
+ *   2 pulses / s  -> booting: radio_init in progress (transient)
+ *   3 pulses / s  -> radio_init FAILED (PING/INFO work; sniff/inject NACK)
+ *
+ * Distinct from the fast continuous even blink that signals a prior
+ * UART2_open failure. */
+typedef enum { HB_BOOTING = 0, HB_RADIO_OK, HB_RADIO_FAIL } hb_state_t;
+static volatile hb_state_t hbState = HB_BOOTING;
+
 static void heartbeat_task(void *arg)
 {
     (void)arg;
     for (;;) {
-        GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_ON);
-        vTaskDelay(pdMS_TO_TICKS(60));
-        GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_OFF);
-        vTaskDelay(pdMS_TO_TICKS(120));
-        GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_ON);
-        vTaskDelay(pdMS_TO_TICKS(60));
-        GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_OFF);
-        vTaskDelay(pdMS_TO_TICKS(760));
+        int pulses = (hbState == HB_RADIO_OK)   ? 1 :
+                     (hbState == HB_RADIO_FAIL) ? 3 : 2;
+        for (int i = 0; i < pulses; i++) {
+            GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_ON);
+            vTaskDelay(pdMS_TO_TICKS(60));
+            GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_OFF);
+            vTaskDelay(pdMS_TO_TICKS(160));
+        }
+        vTaskDelay(pdMS_TO_TICKS(800));
     }
 }
 
@@ -285,10 +295,10 @@ static void beehive_task(void *arg)
 
     send_info(EVT_BOOT);
 
-    /* Radio init runs under RTOS context (RF driver needs it). */
-    if (radio_init(on_radio_rx) != 0) {
-        /* PING/INFO still work; sniff/inject will NACK */
-    }
+    /* Radio init runs under RTOS context (RF driver needs it). The
+     * heartbeat reflects the result: 1 pulse/s = OK, 3 pulses/s = failed
+     * (PING/INFO still work; sniff/inject will NACK). */
+    hbState = (radio_init(on_radio_rx) == 0) ? HB_RADIO_OK : HB_RADIO_FAIL;
 
     vTaskDelete(NULL);   /* this task's job is done */
 }
