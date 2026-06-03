@@ -1,0 +1,54 @@
+// @cliArgs --board /ti/boards/LP_CC1352P7_1 --rtos freertos
+
+/* ======== Custom RF Stack (multi-PHY) ======== */
+var customStack = scripting.addModule("/ti/devices/radioconfig/custom");
+
+/* ---- PHY 1: IEEE 802.15.4 2.4 GHz O-QPSK 250 kbps ---- */
+customStack.ieee = ["ieee154"];
+var ieee = customStack.radioConfigieee154;
+ieee.txPower = "5";   // 2.4 GHz IEEE PHY max on CC1352P7 (PA table tops out at +5 dBm)
+ieee.codeExportConfig.symGenMethod = "Custom";
+ieee.codeExportConfig.useMulti     = true;
+ieee.codeExportConfig.rfMode       = "RF_prop_ieee154";
+ieee.codeExportConfig.txPower      = "txPowerTable_ieee154";
+ieee.codeExportConfig.txPowerSize  = "TX_POWER_TABLE_SIZE_ieee154";
+ieee.codeExportConfig.overrides    = "pOverrides_ieee154";
+ieee.codeExportConfig.cmdList_ieee_15_4 = ["cmdRadioSetupPa", "cmdFs", "cmdIeeeTx", "cmdIeeeRx", "cmdTxTest"];
+ieee.codeExportConfig.cmdRadioSetupPa = "RF_cmdRadioSetup_ieee154";
+ieee.codeExportConfig.cmdFs           = "RF_cmdFs_ieee154";
+ieee.codeExportConfig.cmdIeeeTx       = "RF_cmdIeeeTx_ieee154";
+ieee.codeExportConfig.cmdIeeeRx       = "RF_cmdIeeeRx_ieee154";
+ieee.codeExportConfig.cmdTxTest       = "RF_cmdTxTest_ieee154";
+
+/* ---- PHY 2: 802.15.4g SUN 2-GFSK 200 kbps (779-930 MHz band) ---- */
+customStack.prop8 = ["2gfsk200kbps154g"];
+var fsk = customStack.radioConfig2gfsk200kbps154g;
+fsk.carrierFrequency = 868.0;   // initial default; firmware retunes per band across 779-930 MHz
+fsk.highPA  = true;             // enable +20 dBm high-PA path
+fsk.txPowerHi = "20";           // sub-GHz max TX power (high PA)
+fsk.codeExportConfig.symGenMethod = "Custom";
+fsk.codeExportConfig.paExport     = "combined";   // merged -20..+20 dBm table (txPowerTable_868_pa13_20)
+fsk.codeExportConfig.useMulti     = true;
+fsk.codeExportConfig.rfMode       = "RF_prop_fsk_200kbps";
+fsk.codeExportConfig.txPower      = "RF_PROP_txPowerTable_fsk_200kbps";
+fsk.codeExportConfig.txPowerSize  = "RF_PROP_TX_POWER_TABLE_SIZE_fsk_200kbps";
+fsk.codeExportConfig.overrides    = "pOverrides_fsk_200kbps";
+fsk.codeExportConfig.cmdList_prop = ["cmdPropRadioDivSetupPa", "cmdFs", "cmdPropTxAdv", "cmdPropRxAdv"];
+fsk.codeExportConfig.cmdPropRadioDivSetupPa = "RF_cmdPropRadioDivSetup_fsk_200kbps";
+fsk.codeExportConfig.cmdFs                   = "RF_cmdFs_fsk_200kbps";
+fsk.codeExportConfig.cmdPropTxAdv            = "RF_cmdPropTxAdv_fsk_200kbps";
+fsk.codeExportConfig.cmdPropRxAdv            = "RF_cmdPropRxAdv_fsk_200kbps";
+
+/* ======== RF Design ======== */
+var rfDesign = scripting.addModule("ti/devices/radioconfig/rfdesign");
+const rfDesignSettings = system.getScript("/ti/common/lprf_rf_design_settings.js").rfDesignSettings;
+for (var setting in rfDesignSettings) {
+    rfDesign[setting] = rfDesignSettings[setting];
+}
+
+/* ======== Device (CCFG) ======== */
+var device = scripting.addModule("ti/devices/CCFG");
+const ccfgSettings = system.getScript("/ti/common/lprf_ccfg_settings.js").ccfgSettings;
+for (var setting in ccfgSettings) {
+    device[setting] = ccfgSettings[setting];
+}

@@ -129,7 +129,7 @@ RF_TxPowerTable_Entry txPowerTable_2400_pa5[TXPOWERTABLE_2400_PA5_SIZE] =
 
 // PARAMETER SUMMARY
 // Channel - Frequency (MHz): 2405
-// TX Power (dBm): 0
+// TX Power (dBm): 5
 
 // TI-RTOS RF Mode Object
 RF_Mode RF_prop_ieee154 =
@@ -174,7 +174,7 @@ rfc_CMD_RADIO_SETUP_PA_t RF_cmdRadioSetup_ieee154 =
     .config.analogCfgMode = 0x0,
     .config.bNoFsPowerUp = 0x0,
     .config.bSynthNarrowBand = 0x0,
-    .txPower = 0x2C5D,
+    .txPower = 0x762E,
     .pRegOverride = pOverrides_ieee154,
     .pRegOverrideTxStd = 0,
     .pRegOverrideTx20 = 0

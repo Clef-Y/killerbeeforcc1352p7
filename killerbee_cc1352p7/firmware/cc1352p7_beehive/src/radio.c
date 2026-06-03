@@ -213,11 +213,15 @@ static int ieee_tx(const uint8_t *data, size_t len, bool append_fcs,
  * Channel spacing differs by band, so this is not a single base+step.
  *   EU   802.15.4g SUN-FSK Mode 1 : Fc = 863.125 MHz + 200 kHz*ch, ch 0..33
  *   China 802.15.4c band centres  : Fc = 780 + 2*ch MHz, ch 0..3
- *                                   (780/782/784/786 MHz, 2 MHz spacing) */
+ *                                   (780/782/784/786 MHz, 2 MHz spacing)
+ *   US   802.15.4 915 MHz band    : Fc = 906 + 2*ch MHz, ch 0..9
+ *                                   (906..924 MHz, 2 MHz spacing;
+ *                                    == IEEE 915 MHz channels 1..10) */
 static uint32_t prop_freq_khz(uint8_t page, uint8_t channel)
 {
     switch (page) {
     case PAGE_779_GFSK: return 780000u + 2000u * (uint32_t)channel;
+    case PAGE_915_GFSK: return 906000u + 2000u * (uint32_t)channel;
     default:            return 863125u + 200u  * (uint32_t)channel; /* PAGE_868_GFSK */
     }
 }
@@ -227,6 +231,7 @@ static uint8_t prop_max_channel(uint8_t page)
 {
     switch (page) {
     case PAGE_779_GFSK: return 3u;     /* China 802.15.4c: 4 channels  */
+    case PAGE_915_GFSK: return 9u;     /* US 915 MHz band: 10 channels */
     default:            return 33u;    /* EU 802.15.4g:   34 channels  */
     }
 }
@@ -237,11 +242,13 @@ static uint8_t prop_max_channel(uint8_t page)
  * degrade. loDivider (5) and intFreq are valid across the whole 779..930 MHz
  * band, so only centerFreq needs to track the band.
  *   China 802.15.4c (780..786) -> 783   (band centre)
- *   EU 802.15.4g    (863..870) -> 866   (band centre) */
+ *   EU 802.15.4g    (863..870) -> 866   (band centre)
+ *   US 915 MHz band (906..924) -> 915   (band centre) */
 static uint16_t prop_center_freq_mhz(uint8_t page)
 {
     switch (page) {
     case PAGE_779_GFSK: return 783u;
+    case PAGE_915_GFSK: return 915u;
     default:            return 866u;   /* PAGE_868_GFSK */
     }
 }
@@ -293,7 +300,7 @@ int radio_init(radio_rx_cb cb)
 int radio_set_page(uint8_t page)
 {
     if (page != PAGE_2400_OQPSK && page != PAGE_868_GFSK &&
-        page != PAGE_779_GFSK)
+        page != PAGE_779_GFSK && page != PAGE_915_GFSK)
         return NACK_BAD_PARAM;
     if (page == currentPage) return 0;
 

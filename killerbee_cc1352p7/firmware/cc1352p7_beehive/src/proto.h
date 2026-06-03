@@ -67,10 +67,23 @@
  *   2  China 779-787 MHz     IEEE 802.15.4c band centres, ch 0..3,
  *                            f = 780 + 2*ch MHz (780/782/784/786).
  *                            NB: radio PHY is 2-GFSK (frequency match only;
- *                            does not demodulate native 4c O-QPSK/MPSK). */
+ *                            does not demodulate native 4c O-QPSK/MPSK).
+ *   3  US 902-928 MHz        IEEE 802.15.4 915 MHz band channel plan,
+ *                            ch 0..9 (== IEEE channels 1..10),
+ *                            f = 906 + 2*ch MHz (906/908/.../924).
+ *                            PHY is 802.15.4g SUN 2-GFSK 200 kbps. The
+ *                            CC1352P7 has no sub-GHz O-QPSK modem (O-QPSK
+ *                            exists only on the 2.4 GHz PHY), so this is a
+ *                            real, demodulable SUN-FSK page on the standard
+ *                            US 915 MHz channel grid -- not native O-QPSK.
+ *
+ * Pages 1/2/3 all run on the one SDK-generated SUN 2-GFSK PHY
+ * (RF_prop_fsk_200kbps), which spans the full 779-930 MHz sub-GHz band; the
+ * driver retunes the synthesizer + front-end centre frequency per page. */
 #define PAGE_2400_OQPSK        0
 #define PAGE_868_GFSK          1
 #define PAGE_779_GFSK          2
+#define PAGE_915_GFSK          3
 
 /* TX flags (first byte of CMD_TX_FRAME payload) */
 #define TX_FLAG_APPEND_FCS     0x01
