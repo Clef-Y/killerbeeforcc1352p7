@@ -31,6 +31,12 @@
 
 #include "ti_radio_config.h"   /* generated: declares all RF symbols */
 
+#include <ti/drivers/GPIO.h>
+#include "ti_drivers_config.h"
+
+/* Red LED (DIO6) = "radio busy": lit while a page switch reconfigures the RF
+ * core (RF_close + RF_open). The green heartbeat (main.c) shows radio status. */
+
 #define RX_QUEUE_LEN         8
 #define RX_DATA_ENTRY_LEN    (BEEHIVE_MAX_FRAME + 8)
 
@@ -201,11 +207,18 @@ static int ieee_tx(const uint8_t *data, size_t len, bool append_fcs,
     RF_cmdIeeeTx_ieee154.payloadLen = (uint8_t)len;
     RF_cmdIeeeTx_ieee154.pPayload   = s_txBuf;
 
-    /* Use RF_postCmd (non-blocking) so uart_rx_task is never stuck.
-     * CMD_IEEE_TX executes asynchronously in the RF core. */
-    RF_CmdHandle h = RF_postCmd(rfHandle, (RF_Op *)&RF_cmdIeeeTx_ieee154,
-                                RF_PriorityNormal, NULL, 0);
-    return (h != RF_ALLOC_ERROR) ? 0 : NACK_RADIO_BUSY;
+    /* CMD_IEEE_TX is a FOREGROUND IEEE radio operation: schedule it and pend
+     * on RF_EventLastFGCmdDone. A stand-alone IEEE op signals FG-done (not
+     * RF_EventLastCmdDone), so the old RF_postCmd/RF_runCmd-on-LastCmdDone
+     * never completed -- it left the RF core non-idle and wedged the next
+     * RF_close (page switch). This blocks only for the (short) TX duration. */
+    RF_ScheduleCmdParams schParams;
+    RF_ScheduleCmdParams_init(&schParams);
+    RF_CmdHandle h = RF_scheduleCmd(rfHandle, (RF_Op *)&RF_cmdIeeeTx_ieee154,
+                                    &schParams, NULL, RF_EventLastFGCmdDone);
+    if (h == RF_ALLOC_ERROR) return NACK_RADIO_BUSY;
+    RF_EventMask term = RF_pendCmd(rfHandle, h, RF_EventLastFGCmdDone);
+    return (term & RF_EventLastFGCmdDone) ? 0 : NACK_RADIO_BUSY;
 }
 
 /* ----------------------------------------------------------- PROP sub-GHz */
@@ -351,6 +364,8 @@ int radio_set_page(uint8_t page)
     bool was_on = rxOn;
     if (was_on) radio_rx_off();
 
+    GPIO_write(CONFIG_GPIO_RLED, CONFIG_LED_ON);   /* red = radio reconfiguring */
+
     int r;
     if (page == PAGE_2400_OQPSK) {
         currentPage = page;
@@ -363,6 +378,9 @@ int radio_set_page(uint8_t page)
         if (currentChannel > prop_max_channel(page)) currentChannel = 0;
         r = prop_setup(page);
     }
+
+    GPIO_write(CONFIG_GPIO_RLED, CONFIG_LED_OFF);  /* reconfigure done */
+
     if (r) return r;
     if (was_on) radio_rx_on();
     return 0;

@@ -64,6 +64,10 @@ extern const uint_least8_t CONFIG_GPIO_UART2_0_RX_CONST;
 extern const uint_least8_t CONFIG_GPIO_GLED_CONST;
 #define CONFIG_GPIO_GLED 7
 
+/* Red LED on DIO6 (LP-CC1352P7-1 LED_RED, board ball 11) -- added for
+ * status/debug; configured as output in ti_drivers_config.c. */
+#define CONFIG_GPIO_RLED 6
+
 /* The range of pins available on this device */
 extern const uint_least8_t GPIO_pinLowerBound;
 extern const uint_least8_t GPIO_pinUpperBound;

@@ -237,24 +237,29 @@ static void uart_rx_task(void *arg)
  *   2 pulses / s  -> booting: radio_init in progress (transient)
  *   3 pulses / s  -> radio_init FAILED (PING/INFO work; sniff/inject NACK)
  *
+ * The green heartbeat runs at low priority, so it keeps blinking even if a
+ * higher-priority task blocks -- a frozen/abnormal count is itself a useful
+ * health signal. The red LED (driven from radio.c) lights while the radio
+ * reconfigures on a page switch.
+ *
  * Distinct from the fast continuous even blink that signals a prior
  * UART2_open failure. */
-typedef enum { HB_BOOTING = 0, HB_RADIO_OK, HB_RADIO_FAIL } hb_state_t;
-static volatile hb_state_t hbState = HB_BOOTING;
+volatile uint8_t hbCode = 2;   /* radio status (1/2/3) */
 
 static void heartbeat_task(void *arg)
 {
     (void)arg;
     for (;;) {
-        int pulses = (hbState == HB_RADIO_OK)   ? 1 :
-                     (hbState == HB_RADIO_FAIL) ? 3 : 2;
+        int pulses = hbCode;
+        if (pulses < 1) pulses = 1;
+        if (pulses > 9) pulses = 9;
         for (int i = 0; i < pulses; i++) {
             GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_ON);
-            vTaskDelay(pdMS_TO_TICKS(60));
+            vTaskDelay(pdMS_TO_TICKS(180));
             GPIO_write(CONFIG_GPIO_GLED, CONFIG_LED_OFF);
-            vTaskDelay(pdMS_TO_TICKS(160));
+            vTaskDelay(pdMS_TO_TICKS(320));
         }
-        vTaskDelay(pdMS_TO_TICKS(800));
+        vTaskDelay(pdMS_TO_TICKS(1400));   /* long gap between pulse groups */
     }
 }
 
@@ -298,7 +303,7 @@ static void beehive_task(void *arg)
     /* Radio init runs under RTOS context (RF driver needs it). The
      * heartbeat reflects the result: 1 pulse/s = OK, 3 pulses/s = failed
      * (PING/INFO still work; sniff/inject will NACK). */
-    hbState = (radio_init(on_radio_rx) == 0) ? HB_RADIO_OK : HB_RADIO_FAIL;
+    hbCode = (radio_init(on_radio_rx) == 0) ? 1 : 3;
 
     vTaskDelete(NULL);   /* this task's job is done */
 }
