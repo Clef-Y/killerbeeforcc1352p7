@@ -59,10 +59,30 @@
 #define NACK_CCA_FAIL          0x06
 #define NACK_NOT_SUPPORTED     0x07
 
-/* Pages */
+/* Pages -- one per standardised band this firmware supports.
+ *   0  2.4 GHz ISM (global)  IEEE 802.15.4 O-QPSK 250kbps, ch 11..26,
+ *                            f = 2405 + 5*(ch-11) MHz
+ *   1  EU 863-870 MHz        IEEE 802.15.4g SUN-FSK Mode 1, ch 0..33,
+ *                            f = 863.125 MHz + 200 kHz*ch
+ *   2  China 779-787 MHz     IEEE 802.15.4c band centres, ch 0..3,
+ *                            f = 780 + 2*ch MHz (780/782/784/786).
+ *   3  US 902-928 MHz        IEEE 802.15.4 915 MHz band channel plan,
+ *                            ch 0..9 (== IEEE channels 1..10),
+ *                            f = 906 + 2*ch MHz (906/908/.../924).
+ *                            PHY is 802.15.4g SUN 2-GFSK 200 kbps (the
+ *                            CC1352P7 has no sub-GHz O-QPSK modem).
+ *   4  Long Range (sub-GHz)  SimpleLink Long Range (SLR) 2.5 kbps 2-GFSK
+ *                            (20 ksps, FEC 1:2, DSSS 1:4), ch 0..9 on the
+ *                            US 915 MHz grid (f = 906 + 2*ch MHz).
+ *
+ * Pages 1/2/3 share one SUN 2-GFSK PHY spanning 779-930 MHz; page 4 is a
+ * distinct SLR PHY. The driver retunes the synth + front-end centre
+ * frequency per page. */
 #define PAGE_2400_OQPSK        0
-#define PAGE_900_GFSK          1
-#define PAGE_900_LRM           2
+#define PAGE_868_GFSK          1
+#define PAGE_779_GFSK          2
+#define PAGE_915_GFSK          3
+#define PAGE_900_LRM           4
 
 /* TX flags (first byte of CMD_TX_FRAME payload) */
 #define TX_FLAG_APPEND_FCS     0x01
